@@ -134,6 +134,10 @@ const TrainingAreaMap = ({
       setTooltipVisible(false);
       if (snapshot) {
         const drawnFeature = snapshot[snapshot.length - 1];
+        if (!drawnFeature) {
+          terraDraw.clear();
+          return;
+        }
         // Don't accept the drawing if they don't meet the size criteria
         if (validateGeoJSONArea(drawnFeature)) {
           showWarningToast(
@@ -154,6 +158,13 @@ const TrainingAreaMap = ({
         }
 
         snapGeoJSONPolygonToClosestTile(drawnFeature.geometry as Polygon);
+        if (validateGeoJSONArea(drawnFeature)) {
+          showWarningToast(
+            `Area is too small or too large. Please adjust the area to meet the size requirements.`,
+          );
+          terraDraw.clear();
+          return;
+        }
         const wkt = geojsonToWKT(drawnFeature.geometry);
         await createTrainingArea.mutateAsync(
           { dataset: String(trainingDatasetId), geom: `SRID=4326;${wkt}` },

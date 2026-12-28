@@ -21,7 +21,11 @@ import {
   useCreateTrainingArea,
   useGetTrainingAreas,
 } from "@/features/model-creation/hooks/use-training-areas";
-import { showSuccessToast, snapGeoJSONPolygonToClosestTile } from "@/utils";
+import {
+  showSuccessToast,
+  snapGeoJSONPolygonToClosestTile,
+  validateGeoJSONArea,
+} from "@/utils";
 import { TTrainingDataset } from "@/types";
 import { APP_TOUR_IDS } from "@/constants/site-tour";
 import { useAppTour } from "@/app/providers/tour-provider";
@@ -78,6 +82,17 @@ const TrainingAreaForm = ({
 
   const fileUploadHandler = async (polygonGeometry: Polygon) => {
     snapGeoJSONPolygonToClosestTile(polygonGeometry);
+    if (
+      validateGeoJSONArea({
+        type: "Feature",
+        geometry: polygonGeometry,
+        properties: {},
+      })
+    ) {
+      throw new Error(
+        "Area is too small or too large. Please adjust the area to meet the size requirements.",
+      );
+    }
     const wkt = geojsonToWKT(polygonGeometry);
     await createTrainingArea.mutateAsync({
       dataset: String(datasetId),

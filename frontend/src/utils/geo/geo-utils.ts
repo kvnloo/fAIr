@@ -65,11 +65,14 @@ export const openInIDEditor = (
  *                      otherwise `false`.
  */
 
-export const validateGeoJSONArea = (geojsonFeature: Feature) => {
+export const validateGeoJSONArea = (geojsonFeature?: Feature) => {
+  if (!geojsonFeature) {
+    return true;
+  }
   const area = calculateGeoJSONArea(geojsonFeature);
 
-  if (!area || isNaN(area) || area === Infinity || area === 0) {
-    return false;
+  if (!Number.isFinite(area) || area <= 0) {
+    return true;
   }
   return area < MIN_TRAINING_AREA_SIZE || area > MAX_TRAINING_AREA_SIZE;
 };
