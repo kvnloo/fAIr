@@ -1,8 +1,11 @@
 import { act, render } from "@testing-library/react";
 import { Feature, Polygon } from "geojson";
+import type { LngLatBoundsLike, Map as MapLibreMap } from "maplibre-gl";
+import type { TerraDraw } from "terra-draw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DrawingModes } from "@/enums";
+import { featureIsWithinBounds, validateGeoJSONArea } from "@/utils";
 
 const { mutateAsyncMock, showWarningToastMock, showSuccessToastMock } =
   vi.hoisted(() => ({
@@ -68,7 +71,10 @@ describe("TrainingAreaMap post-snap AOI validation", () => {
     vi.clearAllMocks();
   });
 
-  const renderMapWithSnapshot = (snapshot: Feature<Polygon>[]) => {
+  const renderMapWithSnapshot = (
+    snapshot: Feature<Polygon>[],
+    tileServiceBounds?: LngLatBoundsLike,
+  ) => {
     const handlers: Record<string, () => Promise<void> | void> = {};
     const terraDraw = {
       on: vi.fn((event: string, cb: () => Promise<void> | void) => {
@@ -94,12 +100,13 @@ describe("TrainingAreaMap post-snap AOI validation", () => {
         tileServiceURL="https://example.org/{z}/{x}/{y}.png"
         trainingDatasetId={42}
         offset={0}
-        map={map as any}
+        map={map as unknown as MapLibreMap}
         drawingMode={DrawingModes.RECTANGLE}
         setDrawingMode={vi.fn()}
-        terraDraw={terraDraw as any}
+        terraDraw={terraDraw as unknown as TerraDraw}
         mapContainerRef={null}
         trainingAreaIsPending={false}
+        tileServiceBounds={tileServiceBounds}
         trainingDatasetOffset={{ x: 0, y: 0 }}
       />,
     );
@@ -131,5 +138,29 @@ describe("TrainingAreaMap post-snap AOI validation", () => {
     expect(showWarningToastMock).not.toHaveBeenCalled();
     expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
     expect(terraDraw.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a polygon within OAM bounds pre-snap that snaps outside OAM bounds", async () => {
+    const bounds: LngLatBoundsLike = [0, 0, 0.00195, 0.003];
+    const nearEdgeFeature = makeFeature(0.0001, 0.0001, 0.0019, 0.002);
+
+    expect(validateGeoJSONArea(nearEdgeFeature)).toBe(false);
+    expect(featureIsWithinBounds(bounds, nearEdgeFeature)).toBe(true);
+
+    const { handlers, terraDraw } = renderMapWithSnapshot(
+      [nearEdgeFeature],
+      bounds,
+    );
+
+    await act(async () => {
+      await handlers.finish();
+    });
+
+    expect(featureIsWithinBounds(bounds, nearEdgeFeature)).toBe(false);
+    expect(showWarningToastMock).toHaveBeenCalledWith(
+      "The drawn polygon extends beyond the OAM bounds. Please ensure the training area is within the specified bounds.",
+    );
+    expect(terraDraw.clear).toHaveBeenCalledTimes(1);
+    expect(mutateAsyncMock).not.toHaveBeenCalled();
   });
 });

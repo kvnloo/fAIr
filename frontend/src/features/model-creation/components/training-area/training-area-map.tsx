@@ -165,6 +165,16 @@ const TrainingAreaMap = ({
           terraDraw.clear();
           return;
         }
+        if (
+          tileServiceBounds &&
+          !featureIsWithinBounds(tileServiceBounds, drawnFeature)
+        ) {
+          showWarningToast(
+            "The drawn polygon extends beyond the OAM bounds. Please ensure the training area is within the specified bounds.",
+          );
+          terraDraw.clear();
+          return;
+        }
         const wkt = geojsonToWKT(drawnFeature.geometry);
         await createTrainingArea.mutateAsync(
           { dataset: String(trainingDatasetId), geom: `SRID=4326;${wkt}` },
